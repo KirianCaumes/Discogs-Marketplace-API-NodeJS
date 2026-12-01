@@ -37,7 +37,7 @@ export default interface SearchResult {
         }
         /** List of formats */
         formats: Array<string>
-        /** labels */
+        /** Labels */
         labels: Array<{
             /** Label ID */
             id: number

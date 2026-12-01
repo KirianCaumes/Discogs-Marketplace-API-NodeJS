@@ -1,5 +1,5 @@
-import { describe, test } from 'node:test'
 import assert from 'node:assert'
+import { describe, test } from 'node:test'
 import { chromium } from 'patchright'
 import search from '../src/search'
 

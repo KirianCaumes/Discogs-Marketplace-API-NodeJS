@@ -1,5 +1,5 @@
-import { describe, test } from 'node:test'
 import assert from 'node:assert'
+import { describe, test } from 'node:test'
 import url from 'url'
 import { DiscogsMarketplace } from '../src/index'
 
@@ -142,6 +142,7 @@ void describe('Test search functionality', () => {
 
         assert.ok(res.items.length > 0)
         assert.ok(res.items.every(x => x.price.base.endsWith('EUR') || x.price.base.endsWith('GBP')))
+        // eslint-disable-next-line unicorn/prefer-number-coercion -- The score ends with a percent sign, which Number() reads as NaN
         assert.ok(res.items.every(x => parseFloat(x.seller.score ?? '100') >= 99))
         assert.ok(res.items.every(x => (x.seller.notes ?? 0) >= 1000))
     })
@@ -155,11 +156,12 @@ void describe('Test search functionality', () => {
 
     void test('It should sort the results', async () => {
         const res = await DiscogsMarketplace.search({ artistIds: [244819], sort: 'price,asc', limit: 25 })
+        // eslint-disable-next-line unicorn/prefer-number-coercion -- The price ends with its currency, which Number() reads as NaN
         const prices = res.items.filter(x => x.price.base.endsWith('EUR')).map(x => parseFloat(x.price.base))
 
         assert.deepStrictEqual(
             prices,
-            [...prices].sort((a, b) => a - b),
+            prices.toSorted((a, b) => a - b),
         )
         const params = url.parse(res.urlGenerated, true).query
         assert.strictEqual(params.sort, 'price')
@@ -172,7 +174,7 @@ void describe('Test search functionality', () => {
 
         assert.deepStrictEqual(
             counts,
-            [...counts].sort((a, b) => b - a),
+            counts.toSorted((a, b) => b - a),
         )
         const params = url.parse(res.urlGenerated, true).query
         assert.strictEqual(params.sort, undefined)

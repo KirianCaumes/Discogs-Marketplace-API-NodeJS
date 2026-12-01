@@ -18,10 +18,12 @@ export type WantlistOptions =
            * @see {@link https://www.discogs.com/settings/developers}
            */
           token?: string
-          onlyForSale?: never // eslint-disable-line jsdoc/require-jsdoc
+          /** Not with `token`: the public wantlist page is read without one */
+          onlyForSale?: never
       }
     | {
-          token?: never // eslint-disable-line jsdoc/require-jsdoc
+          /** Not with `onlyForSale`: the token only serves the API */
+          token?: never
           /**
            * If true, only the releases currently for sale are returned, read from the public wantlist page with a browser.
            * @default false
@@ -71,6 +73,7 @@ function fetchWantlist(username: string, token?: string): Promise<Array<number>>
             },
         )
 
+        // eslint-disable-next-line typescript/no-unsafe-type-assertion -- The Discogs API answer is trusted as documented, a library keeping no schema dependency
         const json = (await response.json().catch(() => null)) as WantlistResultApi | null
 
         if (!response.ok) {
@@ -125,7 +128,7 @@ function scrapeWantlist(username: string, browserContext: BrowserContext): Promi
             }
 
             const { total, ids } = await browserPage.evaluate(() => ({
-                total: +(document.querySelector('.pagination_total')?.textContent.split(' of ').pop()?.replace(/,/g, '') ?? '0'),
+                total: +(document.querySelector('.pagination_total')?.textContent.split(' of ').pop()?.replaceAll(',', '') ?? '0'),
                 // The releases for sale are the ones with a link to their listings
                 ids: [...document.querySelectorAll<HTMLAnchorElement>('.marketplace_for_sale_count a')].map(
                     x => +(new URL(x.href).pathname.split('/').pop() ?? '0'),
@@ -144,6 +147,8 @@ function scrapeWantlist(username: string, browserContext: BrowserContext): Promi
  * By default, it reads the public Discogs API (limited to 25 requests per minute without token, 60 with).
  * @param username - Username whose wantlist is read.
  * @param options - Options.
+ * @param options.token - Discogs personal access token, for the API.
+ * @param options.onlyForSale - Whether to keep only the releases for sale, read from the public wantlist page.
  * @param browserContext - Optional Patchright browser context, only used with `onlyForSale`. If provided, you must manage its lifecycle.
  * @returns A promise that resolves to the release IDs.
  */

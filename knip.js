@@ -1,6 +1,7 @@
 /** @type {import('knip').KnipConfig} */
 const config = {
-    ignoreDependencies: ['@typescript-eslint/eslint-plugin', '@typescript-eslint/parser'],
+    // A published type built on another, such as CountryValues on CountryKeys, keeps both exported
+    ignoreExportsUsedInFile: { type: true },
 }
 
 export default config

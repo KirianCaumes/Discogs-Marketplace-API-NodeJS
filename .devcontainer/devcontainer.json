@@ -9,9 +9,8 @@
       "extensions": [
         "gruntfuggly.todo-tree",
         "davidanson.vscode-markdownlint",
-        "dbaeumer.vscode-eslint",
+        "oxc.oxc-vscode",
         "pflannery.vscode-versionlens",
-        "esbenp.prettier-vscode",
         "streetsidesoftware.code-spell-checker"
       ]
     }

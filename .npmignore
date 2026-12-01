@@ -5,12 +5,12 @@ test/
 coverage
 .vscode/
 .devcontainer/
-eslint.config.mjs
+oxlint.config.mts
+oxfmt.config.mts
+oxlint-local.plugin.mjs
 .gitattributes
 .gitignore
 notes.md
-.prettierignore
-.prettierrc.js
 .gitmojirc.json
 .lintstagedrc.js
 .husky/

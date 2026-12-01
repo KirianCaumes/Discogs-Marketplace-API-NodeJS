@@ -1,13 +1,12 @@
 import Country from 'data/country.data'
 import Style from 'data/style.data'
-import type { CountryKeys, CountryValues } from 'data/country.data'
-import type { StyleKeys } from 'data/style.data'
-import type { Currency } from 'types/currency.type'
-import type { SearchParams } from 'interfaces/search-params.interface'
-import type SearchResult from 'interfaces/search-result.interface'
+import type { CountryValues } from 'data/country.data'
 import type MarketplaceSearchResultApi from 'interfaces/api/marketplace-search-result.api.interface'
 import type ReleasesResultApi from 'interfaces/api/releases-result.api.interface'
+import type { SearchParams } from 'interfaces/search-params.interface'
+import type SearchResult from 'interfaces/search-result.interface'
 import type { BrowserContext, Page } from 'patchright'
+import type { Currency } from 'types/currency.type'
 
 /** Hashes of the persisted GraphQL queries of the Discogs shop */
 const HASHES = {
@@ -111,6 +110,7 @@ async function queryGraphql<T extends MarketplaceSearchResultApi | ReleasesResul
     }
 
     const { status, cfMitigated, cfRay, json } = response
+    // eslint-disable-next-line typescript/no-unsafe-type-assertion -- The GraphQL answer has the shape of the query it answers, which the caller names
     const result = json as T | null
 
     if (cfMitigated) {
@@ -118,7 +118,7 @@ async function queryGraphql<T extends MarketplaceSearchResultApi | ReleasesResul
     }
 
     if (!result?.data) {
-        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty list of errors joins into an empty message, which falls back too
         throw new Error(result?.errors?.map(x => x.message).join(', ') || `An error ${status} occurred.`)
     }
 
@@ -138,6 +138,7 @@ function formatPrice(price?: {
     /** Currency */
     currency?: string
 }): `${number} ${Currency}` {
+    // eslint-disable-next-line typescript/no-unsafe-type-assertion -- toFixed keeps the trailing zeros, which the `${number}` of the return type cannot express
     return `${price?.currency === 'JPY' ? (price.amount ?? 0) : ((price?.amount ?? 0).toFixed(2) as never)} ${price?.currency ?? ''}`
 }
 
@@ -158,7 +159,7 @@ function toCondition(value?: string | null): {
 }
 
 /** HTML entities the notes of the sellers can hold, besides the numeric ones */
-const HTML_ENTITIES: Record<string, string> = { quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' } // cspell: disable-line
+const HTML_ENTITIES: Record<string, string> = { quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00A0' } // cspell: disable-line
 
 /**
  * Decode the HTML entities of a text, as the notes of the sellers come HTML escaped
@@ -167,10 +168,10 @@ const HTML_ENTITIES: Record<string, string> = { quot: '"', apos: "'", lt: '<', g
  */
 function decodeHtmlEntities(text: string): string {
     return text
-        .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-        .replace(/&#x([\da-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
-        .replace(new RegExp(`&(${Object.keys(HTML_ENTITIES).join('|')});`, 'g'), (_, name: string) => HTML_ENTITIES[name] ?? '')
-        .replace(/&amp;/g, '&')
+        .replaceAll(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+        .replaceAll(/&#x([\da-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
+        .replaceAll(new RegExp(`&(${Object.keys(HTML_ENTITIES).join('|')});`, 'g'), (_, name: string) => HTML_ENTITIES[name] ?? '')
+        .replaceAll('&amp;', '&')
 }
 
 /**
@@ -179,8 +180,8 @@ function decodeHtmlEntities(text: string): string {
  * @param browserContext Patchright browser context
  * @returns Items found, total, next cursor and url of the same search on Discogs
  */
-export default async function scrapeMarketplace(
-    {
+export default async function scrapeMarketplace(searchParams: SearchParams, browserContext: BrowserContext): Promise<SearchResult> {
+    const {
         query,
         artistIds,
         labelIds,
@@ -208,19 +209,19 @@ export default async function scrapeMarketplace(
         sort = 'listed,desc',
         limit = 25,
         after,
-    }: SearchParams,
-    browserContext: BrowserContext,
-): Promise<SearchResult> {
+    } = searchParams
     const [sortField = 'listed', sortOrder = 'desc'] = sort.split(',')
 
     const countries = from?.flatMap(code => {
-        const names = Object.keys(Country).filter(key => code === Country[key as CountryKeys])
-        return names.length ? names : [code]
+        const names = Object.entries(Country)
+            .filter(([, value]) => value === code)
+            .map(([key]) => key)
+        return names.length > 0 ? names : [code]
     })
 
     const styleIds =
         styles?.flatMap(name => {
-            const ids = Style[name as StyleKeys] as ReadonlyArray<string> | undefined
+            const ids = new Map<string, ReadonlyArray<string>>(Object.entries(Style)).get(name)
             return ids ? [ids] : []
         }) ?? []
 
@@ -278,8 +279,8 @@ export default async function scrapeMarketplace(
                 seller: sellerIds,
                 genre: genres,
                 genreAnd: genres?.length ? true : undefined,
-                styleId: styleIds.length ? [...new Set(styleIds.flat())] : undefined,
-                styleIdAnd: styleIds.length ? styleIds.every(x => x.length === 1) : undefined,
+                styleId: styleIds.length > 0 ? [...new Set(styleIds.flat())] : undefined,
+                styleIdAnd: styleIds.length > 0 ? styleIds.every(x => x.length === 1) : undefined,
                 formatName: formats,
                 formatNameAnd: formats?.length ? true : undefined,
                 formatDescription: formatDescriptions,
@@ -299,13 +300,14 @@ export default async function scrapeMarketplace(
                 hideGenericSleeves: hideGenericSleeves || undefined,
                 hideSleevelessMedia: hideSleevelessMedia || undefined,
                 showUnavailable: showUnavailable || undefined,
-            }).filter(([, x]) => x !== undefined && !(Array.isArray(x) && !x.length)),
+            }).filter(([, x]) => x !== undefined && !(Array.isArray(x) && x.length === 0)),
         )
 
         const result = (
             await queryGraphql<MarketplaceSearchResultApi>(browserPage, 'MarketplaceSearch', {
-                query: query || undefined, // eslint-disable-line @typescript-eslint/prefer-nullish-coalescing
-                filter: Object.keys(filter).length ? filter : undefined,
+                // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty query searches everything, as no query
+                query: query || undefined,
+                filter: Object.keys(filter).length > 0 ? filter : undefined,
                 sort: {
                     dimension: SORT_DIMENSIONS[sortField] ?? SORT_DIMENSIONS.listed,
                     direction: sortOrder === 'asc' ? 'ASCENDING' : 'DESCENDING',
@@ -319,10 +321,11 @@ export default async function scrapeMarketplace(
 
         // The community stats and the rating of the releases are not part of the listings
         const releaseIdsFound = withCommunityStats ? [...new Set(nodes.map(x => x.release?.discogsId ?? 0).filter(x => !!x))] : []
-        const { data: details } = releaseIdsFound.length
-            ? await queryGraphql<ReleasesResultApi>(browserPage, 'Releases', { discogsIds: releaseIdsFound, first: 1 })
-            : { data: undefined }
-        const releaseDetails = new Map(details?.releases?.map(x => [x?.discogsId ?? 0, x]) ?? [])
+        const { data: details } =
+            releaseIdsFound.length > 0
+                ? await queryGraphql<ReleasesResultApi>(browserPage, 'Releases', { discogsIds: releaseIdsFound, first: 1 })
+                : { data: undefined }
+        const releaseDetails = new Map(details?.releases?.map(x => [x?.discogsId ?? 0, x]))
 
         const items = nodes.map(node => {
             const release = node.release ?? {}
@@ -347,7 +350,8 @@ export default async function scrapeMarketplace(
                     url: `https://www.discogs.com/release/${release.discogsId ?? 0}`,
                     year: year || null,
                     country: release.country ?? null,
-                    rating: releaseDetail?.ratings?.averageRating || null, // eslint-disable-line @typescript-eslint/prefer-nullish-coalescing
+                    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- A release without votes has a 0 average, shown as no rating
+                    rating: releaseDetail?.ratings?.averageRating || null,
                 },
                 formats: [
                     ...new Set(
@@ -367,7 +371,7 @@ export default async function scrapeMarketplace(
                 listedAt: node.listedDate ? new Date(node.listedDate) : null,
                 catnos: labels.map(x => x.catalogNumber ?? '').filter(x => !!x),
                 imageUrl: release.images?.edges?.[0]?.node?.thumbnail?.webpUrl ?? null,
-                photos: [...(node.itemPhotos ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(x => x.url ?? ''),
+                photos: (node.itemPhotos ?? []).toSorted((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(x => x.url ?? ''),
                 description: node.publicNotes ? decodeHtmlEntities(node.publicNotes) : null,
                 isAcceptingOffer: node.offerOk ?? false,
                 isAvailable: node.availability?.isAvailable ?? true,
@@ -401,7 +405,7 @@ export default async function scrapeMarketplace(
         return {
             items,
             total: result?.totalCount ?? 0,
-            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+            // eslint-disable-next-line typescript/prefer-nullish-coalescing -- No next page or an empty cursor both mean the last page
             nextCursor: (result?.pageInfo?.hasNextPage && result.pageInfo.endCursor) || null,
             urlGenerated,
         }
