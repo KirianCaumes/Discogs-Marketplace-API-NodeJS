@@ -20,7 +20,7 @@
     "prebuild": "rimraf dist",
     "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "start:dev": "node --import tsx --watch ./src/index.ts",
-    "test": "node --import tsx --test ./test/*.test.ts",
+    "test": "node --env-file-if-exists=.env.test --import tsx --test ./test/*.test.ts",
     "check-types": "tsc --noEmit",
     "oxlint": "oxlint",
     "oxlint:fix": "oxlint --fix",

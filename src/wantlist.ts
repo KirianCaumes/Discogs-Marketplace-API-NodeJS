@@ -9,26 +9,24 @@ const API_PER_PAGE = 500
 const PAGE_PER_PAGE = 250
 
 /**
- * Options to get the releases of a wantlist: either from the Discogs API, possibly with a token, or only the ones for sale
+ * Options to get the releases of a wantlist: either from the Discogs API, with a token, or only the ones for sale
  */
 export type WantlistOptions =
     | {
           /**
-           * Discogs personal access token, to read a private wantlist and get a higher rate limit.
+           * Discogs personal access token, which the Discogs API requires since December 1, 2026.
            * @see {@link https://www.discogs.com/settings/developers}
+           * @see {@link https://www.discogs.com/forum/thread/1189875 Announcement of Discogs}
            */
-          token?: string
+          token: string
           /** Not with `token`: the public wantlist page is read without one */
           onlyForSale?: never
       }
     | {
           /** Not with `onlyForSale`: the token only serves the API */
           token?: never
-          /**
-           * If true, only the releases currently for sale are returned, read from the public wantlist page with a browser.
-           * @default false
-           */
-          onlyForSale?: boolean
+          /** Only the releases currently for sale are returned, read from the public wantlist page with a browser. */
+          onlyForSale: true
       }
 
 /**
@@ -57,7 +55,7 @@ async function getAllPages(
  * @param token Discogs personal access token
  * @returns Release IDs
  */
-function fetchWantlist(username: string, token?: string): Promise<Array<number>> {
+function fetchWantlist(username: string, token: string): Promise<Array<number>> {
     return getAllPages(async pageNumber => {
         const response = await fetch(
             `https://api.discogs.com/users/${encodeURIComponent(username)}/wants?${new URLSearchParams({
@@ -66,10 +64,7 @@ function fetchWantlist(username: string, token?: string): Promise<Array<number>>
             }).toString()}`,
             {
                 signal: AbortSignal.timeout(30_000),
-                headers: {
-                    'User-Agent': `DiscogsMarketplaceApiNodeJS-${username}`,
-                    ...(token ? { Authorization: `Discogs token=${token}` } : {}),
-                },
+                headers: { 'User-Agent': `DiscogsMarketplaceApiNodeJS-${username}`, Authorization: `Discogs token=${token}` },
             },
         )
 
@@ -144,17 +139,17 @@ function scrapeWantlist(username: string, browserContext: BrowserContext): Promi
 
 /**
  * Gets the IDs of the releases in a user's wantlist, to pass as `releaseIds` to `search`.
- * By default, it reads the public Discogs API (limited to 25 requests per minute without token, 60 with).
+ * It reads the Discogs API, which requires a token (limited to 60 requests per minute), or the public wantlist page for the releases for sale.
  * @param username - Username whose wantlist is read.
- * @param options - Options.
+ * @param options - Options: either `token` or `onlyForSale`.
  * @param options.token - Discogs personal access token, for the API.
- * @param options.onlyForSale - Whether to keep only the releases for sale, read from the public wantlist page.
+ * @param options.onlyForSale - Keep only the releases for sale, read from the public wantlist page.
  * @param browserContext - Optional Patchright browser context, only used with `onlyForSale`. If provided, you must manage its lifecycle.
  * @returns A promise that resolves to the release IDs.
  */
 export default async function getWantlistReleaseIds(
     username: string,
-    { token, onlyForSale = false }: WantlistOptions = {},
+    { token, onlyForSale }: WantlistOptions,
     browserContext?: BrowserContext,
 ): Promise<Array<number>> {
     if (onlyForSale) {

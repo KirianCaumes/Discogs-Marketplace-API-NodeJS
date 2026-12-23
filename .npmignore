@@ -16,3 +16,4 @@ notes.md
 .husky/
 cspell.config.js
 knip.js
+.env*

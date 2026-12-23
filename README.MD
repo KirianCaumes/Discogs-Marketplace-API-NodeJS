@@ -77,10 +77,12 @@ do {
 
 Get the release IDs of the wantlist, then search them as `releaseIds` (at most 2000). You can keep the IDs on your side to reuse them in the next searches.
 
+Either `token` or `onlyForSale` is required: since December 1, 2026, the Discogs API [no longer answers unauthenticated calls](https://www.discogs.com/forum/thread/1189875) and takes a [personal access token](https://www.discogs.com/settings/developers), while the wantlist page is public.
+
 ```ts
 // https://www.discogs.com/shop/mywants
 // Every release of the wantlist, from the Discogs API (no browser needed)
-const releaseIds = await DiscogsMarketplace.getWantlistReleaseIds('Kirian_')
+const releaseIds = await DiscogsMarketplace.getWantlistReleaseIds('Kirian_', { token: '<YOUR_TOKEN>' })
 // Or only the ones currently for sale, from the wantlist page (fewer IDs to search)
 const releaseIdsForSale = await DiscogsMarketplace.getWantlistReleaseIds('Kirian_', { onlyForSale: true })
 
@@ -316,6 +318,7 @@ interface SearchResult {
 - Clone the repo and use the included devcontainer/VSCode setup.
 - Run: `npm install`
 - Add your contribution.
+- Copy `.env.test.example` to `.env.test` and set your Discogs personal access token in it, for the wantlist tests.
 - Use `npm test` to run unit tests.
 - Open a pull request with your new additions!
 
