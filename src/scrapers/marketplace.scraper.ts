@@ -317,7 +317,8 @@ export default async function scrapeMarketplace(searchParams: SearchParams, brow
             })
         ).data?.marketplaceSearch
 
-        const nodes = result?.edges?.map(x => x.node ?? {}) ?? []
+        // Discogs sometimes returns an edge without its node, which is no listing
+        const nodes = result?.edges?.flatMap(x => (x.node ? [x.node] : [])) ?? []
 
         // The community stats and the rating of the releases are not part of the listings
         const releaseIdsFound = withCommunityStats ? [...new Set(nodes.map(x => x.release?.discogsId ?? 0).filter(x => !!x))] : []
